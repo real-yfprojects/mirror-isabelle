@@ -690,6 +690,25 @@ object LSP {
   }
 
 
+  /* as in Isabelle2026 */
+
+  object Goto_Source_File {
+    def apply(name: String, line: Int, offset: Symbol.Offset): JSON.T =
+      Notification("PIDE/goto_source_file",
+        JSON.Object("name" -> name, "line" -> line, "offset" -> offset))
+
+    def unapply(json: JSON.T): Option[(String, Int, Symbol.Offset)] =
+      json match {
+        case Notification("PIDE/goto_source_file", Some(params)) =>
+          for {
+            name <- JSON.string(params, "name")
+            line <- JSON.int(params, "line")
+            offset <- JSON.int(params, "offset")
+          } yield (name, line, offset)
+        case _ => None
+      }
+  }
+
   object Goto_Command {
     def apply(id: Long, offset: Symbol.Offset): JSON.T =
       Notification("PIDE/goto_command", JSON.Object("id" -> id, "offset" -> offset))
