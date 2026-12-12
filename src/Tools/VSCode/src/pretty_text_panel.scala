@@ -39,6 +39,37 @@ object Pretty_Text_Panel {
       case text => text
     }
 
+  /* The definition of a name, as a link the client's panel script turns into a goto message
+     (PIDE/goto_source_file, PIDE/goto_command): the same markup the client makes for a stock
+     server's output (pide_html.ts in the extension), and for the same reason as the active
+     markup below.
+
+     A definition in a file the server can map -- a library theory, or a theory read from
+     disk -- is followed to the file, and any other to the command that made it, which is how
+     the prover reports a name defined in a theory being edited: with the id of the command
+     and no file at all. The offset is where the name is defined, so the client lands on it
+     and not at the start of its line. */
+  private def definition_link(
+    session: VSCode_Session,
+    props: Properties.T,
+    body: XML.Body
+  ): Option[XML.Elem] = {
+    val offset = Position.Def_Offset.unapply(props).getOrElse(0)
+    val file_link =
+      for {
+        file <- Position.Def_File.unapply(props)
+        line <- Position.Def_Line.unapply(props)
+        if session.store.source_file(file).isDefined
+      } yield ("gotoSource", JSON.Object("file" -> file, "line" -> line, "offset" -> offset))
+    val command_link =
+      for (id <- Position.Def_Id.unapply(props))
+      yield ("gotoCommand", JSON.Object("id" -> id, "offset" -> offset))
+    (file_link orElse command_link).map({ case (command, arg) =>
+      XML.Elem(
+        Markup("a", List("data-command" -> command, "data-arg" -> JSON.Format(arg))), body)
+    })
+  }
+
   /* Formatted output as HTML, with definitions linked to their source. Shared with the
      infoview, which renders several message lists into one notification.
 
@@ -62,13 +93,7 @@ object Pretty_Text_Panel {
             val title = props.collectFirst({ case (`typing_title`, t) => t }).getOrElse("")
             Some(XML.Elem(Markup("span", List("class" -> "typing", "title" -> title)), body))
           }
-          else
-            for {
-              thy_file <- Position.Def_File.unapply(props)
-              def_line <- Position.Def_Line.unapply(props)
-              platform_path <- session.store.source_file(thy_file)
-              uri = File.uri(Path.explode(File.standard_path(platform_path)).absolute_file)
-            } yield HTML.link(uri.toString + "#" + def_line, body)
+          else definition_link(session, props, body)
       }
     val elements =
       Browser_Info.extra_elements.copy(entity = Markup.Elements.full,

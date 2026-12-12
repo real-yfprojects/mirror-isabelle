@@ -180,7 +180,10 @@ object Language_Server {
           hyperlink_file(platform_path, line = pos.line, offset = pos.column, focus = focus)
 
         if (offset > 0) {
-          val node_name = session.resources.node_name(Path.explode(platform_path).file)
+          /*a platform path is no Isabelle path: on Windows `C:\...` is refused by explode
+            ("Illegal character ':'"), so a definition with an offset was never followed*/
+          val node_name =
+            session.resources.node_name(Path.explode(File.standard_path(platform_path)).file)
           session.resources.get_file_content(node_name) match {
             case Some(text) =>
               hyperlink(
